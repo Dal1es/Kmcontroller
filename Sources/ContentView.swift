@@ -8,6 +8,12 @@ struct ContentView: View {
         NavigationView {
             ScrollView {
                 VStack(spacing: 18) {
+
+                    Text("KM Controller")
+                        .font(.largeTitle)
+                        .bold()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
                     statusCard(
                         title: "Keyboard",
                         connected: monitor.keyboardConnected,
@@ -40,12 +46,16 @@ struct ContentView: View {
                     }
 
                     GroupBox("Mouse sensitivity") {
-                        VStack(alignment: .leading, spacing: 8) {
+                        VStack {
                             HStack {
                                 Text("Sensitivity")
                                 Spacer()
-                                Text(String(format: "%.1fx", monitor.sensitivity))
-                                    .monospacedDigit()
+                                Text(
+                                    String(
+                                        format: "%.1fx",
+                                        monitor.sensitivity
+                                    )
+                                )
                             }
 
                             Slider(
@@ -56,19 +66,38 @@ struct ContentView: View {
                         }
                     }
 
+                    NavigationLink(
+                        destination: KeyMapperView()
+                    ) {
+                        HStack {
+                            Image(systemName: "keyboard")
+                            Text("Open Key Mapper")
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                        }
+                        .padding()
+                        .background(Color.blue)
+                        .foregroundColor(.white)
+                        .cornerRadius(12)
+                    }
+
                     Button(action: {
                         monitor.refreshDevices()
                     }) {
-                        Label("Refresh devices", systemImage: "arrow.clockwise")
-                            .frame(maxWidth: .infinity)
+                        Label(
+                            "Refresh devices",
+                            systemImage: "arrow.clockwise"
+                        )
+                        .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
 
-                    Text("KM Controller tests keyboard and mouse input inside this app. iPadOS does not allow an ordinary app to remap controls inside other apps.")
-                        .font(.footnote)
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.top, 4)
+                    Text(
+                        "Keyboard and mouse input tester with a custom key layout editor."
+                    )
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
                 }
                 .padding()
             }
@@ -108,14 +137,16 @@ struct ContentView: View {
                     : "minus.circle"
             )
             .foregroundColor(connected ? .green : .secondary)
-            .font(.title3)
         }
         .padding()
         .background(Color(UIColor.secondarySystemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .cornerRadius(14)
     }
 
-    private func infoRow(_ title: String, value: String) -> some View {
+    private func infoRow(
+        _ title: String,
+        value: String
+    ) -> some View {
         HStack {
             Text(title)
                 .foregroundColor(.secondary)
@@ -124,7 +155,6 @@ struct ContentView: View {
 
             Text(value)
                 .fontWeight(.medium)
-                .multilineTextAlignment(.trailing)
         }
     }
 }
