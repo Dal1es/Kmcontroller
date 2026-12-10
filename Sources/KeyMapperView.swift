@@ -55,8 +55,10 @@ final class KeyMapperModel: ObservableObject {
     }
 
     private func save() {
+        let encodedKeys = (try? JSONEncoder().encode(keys)) ?? Data()
+
         let data: [String: Any] = [
-            "keys": (try? JSONEncoder().encode(keys)) ?? Data(),
+            "keys": encodedKeys,
             "assignments": assignments
         ]
 
@@ -81,6 +83,8 @@ final class KeyMapperModel: ObservableObject {
         assignments = data["assignments"] as? [String: String] ?? [:]
     }
 }
+
+// MARK: - Physical keyboard capture
 
 struct KeyCaptureView: UIViewRepresentable {
     var onKey: (String) -> Void
@@ -109,15 +113,16 @@ struct KeyCaptureView: UIViewRepresentable {
         }
 
         override var keyCommands: [UIKeyCommand]? {
-            let keys = [
-                "w", "a", "s", "d", "e", "r",
-                "f", "q", "1", "2", "3", "4",
-                " ", UIKeyCommand.inputEscape
+            let inputs = [
+                "w", "a", "s", "d",
+                "e", "r", "f", "q",
+                "1", "2", "3", "4",
+                " "
             ]
 
-            return keys.map { key in
+            return inputs.map { input in
                 UIKeyCommand(
-                    input: key,
+                    input: input,
                     modifierFlags: [],
                     action: #selector(keyPressed(_:))
                 )
@@ -125,11 +130,17 @@ struct KeyCaptureView: UIViewRepresentable {
         }
 
         @objc func keyPressed(_ command: UIKeyCommand) {
-            let value = command.input == " " ? "Space" : command.input.uppercased()
+            guard let input = command.input else {
+                return
+            }
+
+            let value = input == " " ? "Space" : input.uppercased()
             onKey?(value)
         }
     }
 }
+
+// MARK: - Key Mapper screen
 
 struct KeyMapperView: View {
     @ObservedObject var monitor: InputMonitor
@@ -167,7 +178,9 @@ struct KeyMapperView: View {
                             .foregroundColor(.white)
                             .frame(width: 48, height: 48)
                             .background(
-                                selectedID == key.id ? Color.orange : Color.blue
+                                selectedID == key.id
+                                    ? Color.orange
+                                    : Color.blue
                             )
                             .clipShape(Circle())
                             .position(
@@ -179,10 +192,20 @@ struct KeyMapperView: View {
                             }
                             .gesture(
                                 DragGesture()
-                                    .onChanged { value in
-                                        let x = value.location.x / geometry.size.width
-                                        let y = value.location.y / geometry.size.height
-                                        model.moveKey(key.id, x: x, y: y)
+                                    .onEnded { value in
+                                        let x = key.x +
+                                            value.translation.width /
+                                            geometry.size.width
+
+                                        let y = key.y +
+                                            value.translation.height /
+                                            geometry.size.height
+
+                                        model.moveKey(
+                                            key.id,
+                                            x: x,
+                                            y: y
+                                        )
                                     }
                             )
                     }
@@ -202,9 +225,14 @@ struct KeyMapperView: View {
                         (model.assignments[selected.id.uuidString] ?? "Yok")
                     )
 
-                    Button(listening ? "Tuş bekleniyor..." : "Fiziksel Tuş Ata") {
+                    Button {
                         listening = true
-                        capturedKey = "Tuş bekleniyor..."
+                        capturedKey = "Fiziksel tuşa bas..."
+                    } label: {
+                        Label(
+                            listening ? "Tuş bekleniyor..." : "Fiziksel Tuş Ata",
+                            systemImage: "keyboard"
+                        )
                     }
                     .buttonStyle(.borderedProminent)
 
@@ -245,7 +273,9 @@ struct KeyMapperView: View {
         .padding()
         .background {
             KeyCaptureView { key in
-                guard listening else { return }
+                guard listening else {
+                    return
+                }
 
                 capturedKey = "Algılandı: \(key)"
 
