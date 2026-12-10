@@ -1,5 +1,6 @@
 
 import SwiftUI
+import UIKit
 
 struct KeyItem: Identifiable, Codable {
     var id: UUID
@@ -17,15 +18,14 @@ struct KeyItem: Identifiable, Codable {
 
 final class KeyMapperModel: ObservableObject {
     @Published var keys: [KeyItem] = [] {
-        didSet { saveKeys() }
+        didSet { save() }
     }
 
     @Published var assignments: [String: String] = [:] {
-        didSet { saveAssignments() }
+        didSet { save() }
     }
 
-    private let keysStorage = "KMController.KeyLayout"
-    private let assignmentsStorage = "KMController.Assignments"
+    private let storageKey = "KMController.KeyMapper"
 
     init() {
         load()
@@ -47,36 +47,87 @@ final class KeyMapperModel: ObservableObject {
 
         keys[index].x = min(max(x, 0.05), 0.95)
         keys[index].y = min(max(y, 0.05), 0.95)
-        saveKeys()
+        save()
     }
 
-    func assign(_ key: KeyItem, physicalKey: String) {
-        assignments[key.id.uuidString] = physicalKey
+    func assign(_ id: UUID, to key: String) {
+        assignments[id.uuidString] = key
     }
 
-    func resetAssignments() {
-        assignments.removeAll()
-    }
+    private func save() {
+        let data: [String: Any] = [
+            "keys": (try? JSONEncoder().encode(keys)) ?? Data(),
+            "assignments": assignments
+        ]
 
-    private func saveKeys() {
-        if let data = try? JSONEncoder().encode(keys) {
-            UserDefaults.standard.set(data, forKey: keysStorage)
-        }
-    }
-
-    private func saveAssignments() {
-        UserDefaults.standard.set(assignments, forKey: assignmentsStorage)
+        UserDefaults.standard.set(data, forKey: storageKey)
     }
 
     private func load() {
-        if let data = UserDefaults.standard.data(forKey: keysStorage),
-           let saved = try? JSONDecoder().decode([KeyItem].self, from: data) {
-            keys = saved
+        guard let data = UserDefaults.standard.dictionary(
+            forKey: storageKey
+        ) else {
+            return
         }
 
-        assignments = UserDefaults.standard.dictionary(
-            forKey: assignmentsStorage
-        ) as? [String: String] ?? [:]
+        if let savedKeys = data["keys"] as? Data,
+           let decoded = try? JSONDecoder().decode(
+                [KeyItem].self,
+                from: savedKeys
+           ) {
+            keys = decoded
+        }
+
+        assignments = data["assignments"] as? [String: String] ?? [:]
+    }
+}
+
+struct KeyCaptureView: UIViewRepresentable {
+    var onKey: (String) -> Void
+
+    func makeUIView(context: Context) -> CaptureUIView {
+        let view = CaptureUIView()
+        view.onKey = onKey
+        return view
+    }
+
+    func updateUIView(_ uiView: CaptureUIView, context: Context) {
+        uiView.onKey = onKey
+        uiView.becomeFirstResponder()
+    }
+
+    class CaptureUIView: UIView {
+        var onKey: ((String) -> Void)?
+
+        override var canBecomeFirstResponder: Bool {
+            true
+        }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            becomeFirstResponder()
+        }
+
+        override var keyCommands: [UIKeyCommand]? {
+            let keys = [
+                "w", "a", "s", "d", "e", "r",
+                "f", "q", "1", "2", "3", "4",
+                " ", UIKeyCommand.inputEscape
+            ]
+
+            return keys.map { key in
+                UIKeyCommand(
+                    input: key,
+                    modifierFlags: [],
+                    action: #selector(keyPressed(_:))
+                )
+            }
+        }
+
+        @objc func keyPressed(_ command: UIKeyCommand) {
+            let value = command.input == " " ? "Space" : command.input.uppercased()
+            onKey?(value)
+        }
     }
 }
 
@@ -84,8 +135,9 @@ struct KeyMapperView: View {
     @ObservedObject var monitor: InputMonitor
     @StateObject private var model = KeyMapperModel()
 
-    @State private var selectedKeyID: UUID?
-    @State private var isListening = false
+    @State private var selectedID: UUID?
+    @State private var listening = false
+    @State private var capturedKey = "Henüz tuş algılanmadı"
 
     private let availableKeys = [
         "W", "A", "S", "D",
@@ -95,158 +147,117 @@ struct KeyMapperView: View {
     ]
 
     var body: some View {
-        GeometryReader { geometry in
-            VStack(spacing: 14) {
+        VStack(spacing: 12) {
+            Text("KEY MAPPER")
+                .font(.title2)
+                .bold()
 
-                HStack {
-                    Text("Key Mapper")
-                        .font(.title2)
-                        .bold()
+            Text("Fiziksel klavyeden tuş algılama ve atama")
+                .font(.caption)
+                .foregroundColor(.secondary)
 
-                    Spacer()
+            ZStack {
+                RoundedRectangle(cornerRadius: 14)
+                    .fill(Color.gray.opacity(0.15))
 
-                    Text("\(model.keys.count) keys")
-                        .foregroundColor(.secondary)
-                }
-
-                ZStack {
-                    RoundedRectangle(cornerRadius: 16)
-                        .fill(Color(UIColor.secondarySystemBackground))
-
-                    RoundedRectangle(cornerRadius: 16)
-                        .stroke(Color.secondary.opacity(0.3), lineWidth: 1)
-
+                GeometryReader { geometry in
                     ForEach(model.keys) { key in
-                        keyButton(key, in: geometry.size)
-                    }
-                }
-                .frame(height: 300)
-
-                if let selectedID = selectedKeyID,
-                   let selectedKey = model.keys.first(where: {
-                       $0.id == selectedID
-                   }) {
-
-                    GroupBox("Selected: \(selectedKey.title)") {
-                        VStack(spacing: 10) {
-                            Text(
-                                "Physical key: \(model.assignments[selectedID.uuidString] ?? "Not assigned")"
+                        Text(key.title)
+                            .font(.headline)
+                            .foregroundColor(.white)
+                            .frame(width: 48, height: 48)
+                            .background(
+                                selectedID == key.id ? Color.orange : Color.blue
                             )
-                            .font(.subheadline)
-
-                            Button {
-                                isListening = true
-                            } label: {
-                                Label(
-                                    isListening ? "Press a keyboard key..." : "Assign physical key",
-                                    systemImage: "keyboard"
-                                )
-                                .frame(maxWidth: .infinity)
+                            .clipShape(Circle())
+                            .position(
+                                x: key.x * geometry.size.width,
+                                y: key.y * geometry.size.height
+                            )
+                            .onTapGesture {
+                                selectedID = key.id
                             }
-                            .buttonStyle(.borderedProminent)
-
-                            Button(role: .destructive) {
-                                model.removeKey(selectedID)
-                                selectedKeyID = nil
-                            } label: {
-                                Label("Delete selected key", systemImage: "trash")
-                            }
-                        }
+                            .gesture(
+                                DragGesture()
+                                    .onChanged { value in
+                                        let x = value.location.x / geometry.size.width
+                                        let y = value.location.y / geometry.size.height
+                                        model.moveKey(key.id, x: x, y: y)
+                                    }
+                            )
                     }
                 }
+            }
+            .frame(height: 280)
 
-                if isListening {
-                    Text("Waiting for keyboard input...")
-                        .foregroundColor(.orange)
-                        .font(.footnote)
-                }
+            if let selected = model.keys.first(where: {
+                $0.id == selectedID
+            }) {
+                VStack(spacing: 10) {
+                    Text("Seçilen tuş: \(selected.title)")
+                        .font(.headline)
 
-                Text("Add a virtual key")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(
+                        "Atanan fiziksel tuş: " +
+                        (model.assignments[selected.id.uuidString] ?? "Yok")
+                    )
 
-                LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 65))],
-                    spacing: 8
-                ) {
-                    ForEach(availableKeys, id: \.self) { key in
-                        Button {
-                            model.addKey(key)
-                        } label: {
-                            Text("+ \(key)")
-                                .font(.system(size: 14, weight: .semibold))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
-                                .background(Color.blue.opacity(0.15))
-                                .foregroundColor(.blue)
-                                .cornerRadius(9)
-                        }
+                    Button(listening ? "Tuş bekleniyor..." : "Fiziksel Tuş Ata") {
+                        listening = true
+                        capturedKey = "Tuş bekleniyor..."
+                    }
+                    .buttonStyle(.borderedProminent)
+
+                    Text(capturedKey)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+
+                    Button("Seçili Tuşu Sil", role: .destructive) {
+                        model.removeKey(selected.id)
+                        selectedID = nil
                     }
                 }
-
-                Button {
-                    model.resetAssignments()
-                } label: {
-                    Label("Clear all assignments", systemImage: "arrow.counterclockwise")
-                }
-                .buttonStyle(.bordered)
-
-                Spacer(minLength: 4)
+            } else {
+                Text("Atama yapmak için önce bir sanal tuş seç.")
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
             }
-            .padding()
-            .onChange(of: monitor.lastKey) { newValue in
-                guard isListening,
-                      newValue != "None",
-                      let selectedID = selectedKeyID,
-                      let selectedKey = model.keys.first(where: {
-                          $0.id == selectedID
-                      }) else {
-                    return
+
+            Text("Sanal tuş ekle")
+                .font(.headline)
+
+            LazyVGrid(
+                columns: [
+                    GridItem(.adaptive(minimum: 65))
+                ],
+                spacing: 8
+            ) {
+                ForEach(availableKeys, id: \.self) { key in
+                    Button(key) {
+                        model.addKey(key)
+                    }
+                    .buttonStyle(.bordered)
+                }
+            }
+
+            Spacer(minLength: 4)
+        }
+        .padding()
+        .background {
+            KeyCaptureView { key in
+                guard listening else { return }
+
+                capturedKey = "Algılandı: \(key)"
+
+                if let id = selectedID {
+                    model.assign(id, to: key)
                 }
 
-                model.assign(
-                    selectedKey,
-                    physicalKey: newValue
-                )
-
-                isListening = false
+                listening = false
             }
+            .frame(width: 1, height: 1)
+            .opacity(0.01)
         }
         .navigationTitle("Key Mapper")
-    }
-
-    private func keyButton(
-        _ key: KeyItem,
-        in size: CGSize
-    ) -> some View {
-        Text(key.title)
-            .font(.system(size: 15, weight: .bold))
-            .foregroundColor(.white)
-            .frame(minWidth: 48, minHeight: 44)
-            .padding(.horizontal, 5)
-            .background(
-                selectedKeyID == key.id ? Color.orange : Color.blue
-            )
-            .cornerRadius(10)
-            .overlay(
-                RoundedRectangle(cornerRadius: 10)
-                    .stroke(Color.white, lineWidth: 2)
-            )
-            .position(
-                x: size.width * key.x,
-                y: size.height * key.y
-            )
-            .onTapGesture {
-                selectedKeyID = key.id
-            }
-            .gesture(
-                DragGesture()
-                    .onChanged { value in
-                        let x = Double(value.location.x / size.width)
-                        let y = Double(value.location.y / size.height)
-
-                        model.moveKey(key.id, x: x, y: y)
-                    }
-            )
     }
 }
