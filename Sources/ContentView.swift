@@ -28,15 +28,27 @@ struct ContentView: View {
 
                     GroupBox("Input Monitor") {
                         VStack(alignment: .leading, spacing: 12) {
-                            infoRow("Last key", value: monitor.lastKey)
+                            infoRow(
+                                "Last key",
+                                value: monitor.lastKey
+                            )
+
                             Divider()
-                            infoRow("Mouse movement", value: monitor.mouseMovement)
+
+                            infoRow(
+                                "Mouse movement",
+                                value: monitor.mouseMovement
+                            )
+
                             Divider()
+
                             infoRow(
                                 "Left button",
                                 value: monitor.leftPressed ? "Pressed" : "Released"
                             )
+
                             Divider()
+
                             infoRow(
                                 "Right button",
                                 value: monitor.rightPressed ? "Pressed" : "Released"
@@ -50,6 +62,7 @@ struct ContentView: View {
                             HStack {
                                 Text("Sensitivity")
                                 Spacer()
+
                                 Text(
                                     String(
                                         format: "%.1fx",
@@ -67,12 +80,14 @@ struct ContentView: View {
                     }
 
                     NavigationLink(
-                        destination: KeyMapperView()
+                        destination: KeyMapperView(monitor: monitor)
                     ) {
                         HStack {
                             Image(systemName: "keyboard")
                             Text("Open Key Mapper")
+
                             Spacer()
+
                             Image(systemName: "chevron.right")
                         }
                         .padding()
@@ -93,7 +108,7 @@ struct ContentView: View {
                     .buttonStyle(.bordered)
 
                     Text(
-                        "Keyboard and mouse input tester with a custom key layout editor."
+                        "Keyboard and mouse input tester with custom key mapping."
                     )
                     .font(.footnote)
                     .foregroundColor(.secondary)
@@ -122,11 +137,13 @@ struct ContentView: View {
                 Text(title)
                     .font(.headline)
 
-                Text(connected ? "Connected" : "Not connected")
-                    .font(.subheadline)
-                    .foregroundColor(
-                        connected ? .green : .secondary
-                    )
+                Text(
+                    connected ? "Connected" : "Not connected"
+                )
+                .font(.subheadline)
+                .foregroundColor(
+                    connected ? .green : .secondary
+                )
             }
 
             Spacer()
@@ -136,10 +153,14 @@ struct ContentView: View {
                     ? "checkmark.circle.fill"
                     : "minus.circle"
             )
-            .foregroundColor(connected ? .green : .secondary)
+            .foregroundColor(
+                connected ? .green : .secondary
+            )
         }
         .padding()
-        .background(Color(UIColor.secondarySystemBackground))
+        .background(
+            Color(UIColor.secondarySystemBackground)
+        )
         .cornerRadius(14)
     }
 
