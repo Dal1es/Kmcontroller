@@ -8,7 +8,6 @@ struct ContentView: View {
         NavigationView {
             ScrollView {
                 VStack(spacing: 18) {
-
                     Text("KM Controller")
                         .font(.largeTitle)
                         .bold()
@@ -28,31 +27,13 @@ struct ContentView: View {
 
                     GroupBox("Input Monitor") {
                         VStack(alignment: .leading, spacing: 12) {
-                            infoRow(
-                                "Last key",
-                                value: monitor.lastKey
-                            )
-
+                            infoRow("Last key", value: monitor.lastKey)
                             Divider()
-
-                            infoRow(
-                                "Mouse movement",
-                                value: monitor.mouseMovement
-                            )
-
+                            infoRow("Mouse movement", value: monitor.mouseMovement)
                             Divider()
-
-                            infoRow(
-                                "Left button",
-                                value: monitor.leftPressed ? "Pressed" : "Released"
-                            )
-
+                            infoRow("Left button", value: monitor.leftPressed ? "Pressed" : "Released")
                             Divider()
-
-                            infoRow(
-                                "Right button",
-                                value: monitor.rightPressed ? "Pressed" : "Released"
-                            )
+                            infoRow("Right button", value: monitor.rightPressed ? "Pressed" : "Released")
                         }
                         .padding(.vertical, 4)
                     }
@@ -62,13 +43,7 @@ struct ContentView: View {
                             HStack {
                                 Text("Sensitivity")
                                 Spacer()
-
-                                Text(
-                                    String(
-                                        format: "%.1fx",
-                                        monitor.sensitivity
-                                    )
-                                )
+                                Text(String(format: "%.1fx", monitor.sensitivity))
                             }
 
                             Slider(
@@ -79,46 +54,69 @@ struct ContentView: View {
                         }
                     }
 
-                    NavigationLink(
-                        destination: KeyMapperView(monitor: monitor)
-                    ) {
-                        HStack {
-                            Image(systemName: "keyboard")
-                            Text("Open Key Mapper")
-
-                            Spacer()
-
-                            Image(systemName: "chevron.right")
-                        }
-                        .padding()
-                        .background(Color.blue)
-                        .foregroundColor(.white)
-                        .cornerRadius(12)
+                    NavigationLink(destination: KeyMapperView(monitor: monitor)) {
+                        menuButton(
+                            title: "Open Key Mapper",
+                            subtitle: "Configure keyboard keys",
+                            symbol: "keyboard"
+                        )
                     }
 
-                    Button(action: {
-                        monitor.refreshDevices()
-                    }) {
-                        Label(
-                            "Refresh devices",
-                            systemImage: "arrow.clockwise"
+                    NavigationLink(destination: CounterFlameProfileView(monitor: monitor)) {
+                        menuButton(
+                            title: "CounterFlame Integration",
+                            subtitle: "Game-specific control profile",
+                            symbol: "gamecontroller.fill"
                         )
-                        .frame(maxWidth: .infinity)
+                    }
+
+                    Button {
+                        monitor.refreshDevices()
+                    } label: {
+                        Label("Refresh devices", systemImage: "arrow.clockwise")
+                            .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
 
-                    Text(
-                        "Keyboard and mouse input tester with custom key mapping."
-                    )
-                    .font(.footnote)
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
+                    Text("Keyboard and mouse input tester")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
                 }
                 .padding()
             }
             .navigationTitle("KM Controller")
         }
         .navigationViewStyle(StackNavigationViewStyle())
+    }
+
+    private func menuButton(
+        title: String,
+        subtitle: String,
+        symbol: String
+    ) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.title2)
+                .frame(width: 42, height: 42)
+                .background(Color.blue.opacity(0.15))
+                .cornerRadius(10)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.headline)
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+
+            Spacer()
+
+            Image(systemName: "chevron.right")
+                .foregroundColor(.secondary)
+        }
+        .padding()
+        .background(Color(UIColor.secondarySystemBackground))
+        .cornerRadius(14)
     }
 
     private func statusCard(
@@ -134,48 +132,28 @@ struct ContentView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 10))
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .font(.headline)
+                Text(title).font(.headline)
 
-                Text(
-                    connected ? "Connected" : "Not connected"
-                )
-                .font(.subheadline)
-                .foregroundColor(
-                    connected ? .green : .secondary
-                )
+                Text(connected ? "Connected" : "Not connected")
+                    .font(.subheadline)
+                    .foregroundColor(connected ? .green : .secondary)
             }
 
             Spacer()
 
-            Image(
-                systemName: connected
-                    ? "checkmark.circle.fill"
-                    : "minus.circle"
-            )
-            .foregroundColor(
-                connected ? .green : .secondary
-            )
+            Image(systemName: connected ? "checkmark.circle.fill" : "minus.circle")
+                .foregroundColor(connected ? .green : .secondary)
         }
         .padding()
-        .background(
-            Color(UIColor.secondarySystemBackground)
-        )
+        .background(Color(UIColor.secondarySystemBackground))
         .cornerRadius(14)
     }
 
-    private func infoRow(
-        _ title: String,
-        value: String
-    ) -> some View {
+    private func infoRow(_ title: String, value: String) -> some View {
         HStack {
-            Text(title)
-                .foregroundColor(.secondary)
-
+            Text(title).foregroundColor(.secondary)
             Spacer()
-
-            Text(value)
-                .fontWeight(.medium)
+            Text(value).fontWeight(.medium)
         }
     }
 }
