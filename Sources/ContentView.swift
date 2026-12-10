@@ -1,147 +1,130 @@
 
 import SwiftUI
-import GameController
 
 struct ContentView: View {
     @StateObject private var monitor = InputMonitor()
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             ScrollView {
-                VStack(spacing: 22) {
-                    VStack(spacing: 8) {
-                        Image(systemName: "keyboard")
-                            .font(.system(size: 42))
-                            .foregroundStyle(.blue)
+                VStack(spacing: 18) {
+                    statusCard(
+                        title: "Keyboard",
+                        connected: monitor.keyboardConnected,
+                        symbol: "keyboard"
+                    )
 
-                        Text("KM Controller")
-                            .font(.largeTitle.bold())
+                    statusCard(
+                        title: "Mouse",
+                        connected: monitor.mouseConnected,
+                        symbol: "computermouse"
+                    )
 
-                        Text("Keyboard & Mouse Tester")
-                            .foregroundStyle(.secondary)
+                    GroupBox("Input Monitor") {
+                        VStack(alignment: .leading, spacing: 12) {
+                            infoRow("Last key", value: monitor.lastKey)
+                            Divider()
+                            infoRow("Mouse movement", value: monitor.mouseMovement)
+                            Divider()
+                            infoRow(
+                                "Left button",
+                                value: monitor.leftPressed ? "Pressed" : "Released"
+                            )
+                            Divider()
+                            infoRow(
+                                "Right button",
+                                value: monitor.rightPressed ? "Pressed" : "Released"
+                            )
+                        }
+                        .padding(.vertical, 4)
                     }
-                    .padding(.top, 25)
 
-                    deviceCard
+                    GroupBox("Mouse sensitivity") {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text("Sensitivity")
+                                Spacer()
+                                Text(String(format: "%.1fx", monitor.sensitivity))
+                                    .monospacedDigit()
+                            }
 
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text("Keyboard")
-                            .font(.headline)
-
-                        HStack {
-                            Label("Last Key", systemImage: "keyboard")
-                            Spacer()
-                            Text(monitor.lastKey)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(.blue)
-                        }
-
-                        Divider()
-
-                        Text("Mouse")
-                            .font(.headline)
-
-                        HStack {
-                            Label("Mouse Movement", systemImage: "computermouse")
-                            Spacer()
-                            Text(monitor.mouseMovement)
-                                .fontWeight(.semibold)
-                        }
-
-                        HStack {
-                            Text("Left Button")
-                            Spacer()
-                            statusText(monitor.leftPressed)
-                        }
-
-                        HStack {
-                            Text("Right Button")
-                            Spacer()
-                            statusText(monitor.rightPressed)
+                            Slider(
+                                value: $monitor.sensitivity,
+                                in: 0.2...3.0,
+                                step: 0.1
+                            )
                         }
                     }
-                    .padding()
-                    .background(.secondary.opacity(0.08))
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
 
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Mouse Sensitivity")
-                            .font(.headline)
-
-                        Slider(value: $monitor.sensitivity, in: 0.5...3.0)
-
-                        Text(String(format: "%.1fx", monitor.sensitivity))
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding()
-                    .background(.secondary.opacity(0.08))
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
-
-                    Button {
+                    Button(action: {
                         monitor.refreshDevices()
-                    } label: {
-                        Label("Refresh Devices", systemImage: "arrow.clockwise")
+                    }) {
+                        Label("Refresh devices", systemImage: "arrow.clockwise")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
 
-                    Text("This app tests keyboard and mouse input inside KM Controller. It cannot map controls into other apps or force system-wide mouse lock.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Text("KM Controller tests keyboard and mouse input inside this app. iPadOS does not allow an ordinary app to remap controls inside other apps.")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
                         .multilineTextAlignment(.center)
-                        .padding(.horizontal)
+                        .padding(.top, 4)
                 }
                 .padding()
             }
-            .navigationBarTitleDisplayMode(.inline)
-            .background(Color(uiColor: .systemBackground))
+            .navigationTitle("KM Controller")
         }
+        .navigationViewStyle(StackNavigationViewStyle())
     }
 
-    private var deviceCard: some View {
-        VStack(spacing: 12) {
-            deviceRow(
-                title: "Keyboard",
-                connected: monitor.keyboardConnected,
-                icon: "keyboard"
-            )
-
-            Divider()
-
-            deviceRow(
-                title: "Mouse",
-                connected: monitor.mouseConnected,
-                icon: "computermouse"
-            )
-        }
-        .padding()
-        .background(.secondary.opacity(0.08))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
-    }
-
-    private func deviceRow(
+    private func statusCard(
         title: String,
         connected: Bool,
-        icon: String
+        symbol: String
     ) -> some View {
-        HStack {
-            Image(systemName: icon)
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
                 .font(.title2)
-                .frame(width: 35)
+                .frame(width: 42, height: 42)
+                .background(Color.secondary.opacity(0.12))
+                .clipShape(RoundedRectangle(cornerRadius: 10))
 
-            Text(title)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.headline)
+
+                Text(connected ? "Connected" : "Not connected")
+                    .font(.subheadline)
+                    .foregroundColor(
+                        connected ? .green : .secondary
+                    )
+            }
 
             Spacer()
 
-            Text(connected ? "Connected" : "Not detected")
-                .font(.caption.bold())
-                .foregroundStyle(connected ? .green : .secondary)
+            Image(
+                systemName: connected
+                    ? "checkmark.circle.fill"
+                    : "minus.circle"
+            )
+            .foregroundColor(connected ? .green : .secondary)
+            .font(.title3)
         }
+        .padding()
+        .background(Color(UIColor.secondarySystemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 14))
     }
 
-    private func statusText(_ pressed: Bool) -> some View {
-        Text(pressed ? "Pressed" : "Released")
-            .font(.caption.bold())
-            .foregroundStyle(pressed ? .green : .secondary)
+    private func infoRow(_ title: String, value: String) -> some View {
+        HStack {
+            Text(title)
+                .foregroundColor(.secondary)
+
+            Spacer()
+
+            Text(value)
+                .fontWeight(.medium)
+                .multilineTextAlignment(.trailing)
+        }
     }
 }
