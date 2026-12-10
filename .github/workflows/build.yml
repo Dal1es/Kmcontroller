@@ -1,0 +1,68 @@
+
+name: Build KM Controller IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build iOS IPA
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          xcode-select -p
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: |
+          xcodegen generate --spec project.yml
+          ls -la
+          xcodebuild -list -project KMController.xcodeproj
+
+      - name: Build app
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project KMController.xcodeproj \
+            -scheme KMController \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee xcodebuild.log
+
+      - name: Package IPA
+        if: success()
+        run: |
+          mkdir -p Payload output
+          cp -R build/Build/Products/Release-iphoneos/KMController.app Payload/
+          ditto -c -k --sequesterRsrc --keepParent Payload output/KMController.ipa
+
+      - name: Upload IPA
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: KM-Controller-unsigned-IPA
+          path: output/KMController.ipa
+
+      - name: Upload build error log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: KM-Controller-build-log
+          path: xcodebuild.log
+          if-no-files-found: ignore
