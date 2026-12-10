@@ -1,3 +1,4 @@
+
 import Foundation
 import GameController
 import Combine
@@ -7,8 +8,8 @@ final class InputMonitor: ObservableObject {
     @Published var keyboardConnected = false
     @Published var mouseConnected = false
 
-    @Published var lastKey: String = "None"
-    @Published var mouseMovement: String = "0, 0"
+    @Published var lastKey = "None"
+    @Published var mouseMovement = "0, 0"
 
     @Published var leftPressed = false
     @Published var rightPressed = false
@@ -90,11 +91,13 @@ final class InputMonitor: ObservableObject {
             DispatchQueue.main.async {
                 guard let self = self else { return }
 
-                let x = deltaX * self.sensitivity
-                let y = deltaY * self.sensitivity
+                let x = Double(deltaX) * self.sensitivity
+                let y = Double(deltaY) * self.sensitivity
 
                 self.mouseMovement = String(
-                    format: "%.1f, %.1f", x, y
+                    format: "%.1f, %.1f",
+                    x,
+                    y
                 )
             }
         }
